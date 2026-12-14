@@ -340,6 +340,29 @@ pub fn draw_ellipse_lines(
 
 /// Draws a line between points `[x1, y1]` and `[x2, y2]` with a given `thickness` and `color`.
 pub fn draw_line(x1: f32, y1: f32, x2: f32, y2: f32, thickness: f32, color: Color) {
+    draw_line_inner(x1, y1, x2, y2, thickness, color, false);
+}
+
+pub fn draw_line_zero_alpha_culled(
+    x1: f32,
+    y1: f32,
+    x2: f32,
+    y2: f32,
+    thickness: f32,
+    color: Color,
+) {
+    draw_line_inner(x1, y1, x2, y2, thickness, color, true);
+}
+
+fn draw_line_inner(
+    x1: f32,
+    y1: f32,
+    x2: f32,
+    y2: f32,
+    thickness: f32,
+    color: Color,
+    cull_zero_alpha: bool,
+) {
     let context = get_context();
     let dx = x2 - x1;
     let dy = y2 - y1;
@@ -358,12 +381,32 @@ pub fn draw_line(x1: f32, y1: f32, x2: f32, y2: f32, thickness: f32, color: Colo
 
     context.gl.texture(None);
     context.gl.draw_mode(DrawMode::Triangles);
+
+    let (ax, ay) = (x1 + tx, y1 + ty);
+    let (bx, by) = (x1 - tx, y1 - ty);
+    let (cx, cy) = (x2 + tx, y2 + ty);
+    let (dx, dy) = (x2 - tx, y2 - ty);
+    if cull_zero_alpha
+        && <[u8; 4]>::from(color)[3] == 0
+        && ax.is_finite()
+        && ay.is_finite()
+        && bx.is_finite()
+        && by.is_finite()
+        && cx.is_finite()
+        && cy.is_finite()
+        && dx.is_finite()
+        && dy.is_finite()
+        && context.gl.skips_zero_alpha_geometry()
+    {
+        return;
+    }
+
     context.gl.geometry(
         &[
-            Vertex::new(x1 + tx, y1 + ty, 0., 0., 0., color),
-            Vertex::new(x1 - tx, y1 - ty, 0., 0., 0., color),
-            Vertex::new(x2 + tx, y2 + ty, 0., 0., 0., color),
-            Vertex::new(x2 - tx, y2 - ty, 0., 0., 0., color),
+            Vertex::new(ax, ay, 0., 0., 0., color),
+            Vertex::new(bx, by, 0., 0., 0., color),
+            Vertex::new(cx, cy, 0., 0., 0., color),
+            Vertex::new(dx, dy, 0., 0., 0., color),
         ],
         &[0, 1, 2, 2, 1, 3],
     );

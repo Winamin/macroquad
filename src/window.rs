@@ -7,6 +7,7 @@ use crate::color::Color;
 // miniquad is re-exported for the use in combination with `get_internal_gl`
 pub use miniquad;
 
+pub use crate::quad_gl::{quad_vertices, QuadStreams, TexturedQuad};
 pub use miniquad::conf::Conf;
 
 /// Block execution until the next frame.
@@ -43,6 +44,18 @@ impl<'a> InternalGlContext<'a> {
     /// May be helpful for combining macroquad's drawing with raw miniquad/opengl calls.
     pub fn flush(&mut self) {
         get_context().perform_render_passes();
+    }
+
+    /// Draw compact textured quads on a backend that can unpack them on the GPU.
+    /// Returns false if the caller needs to use the regular geometry path.
+    /// The iterator is cloned to count quads; both traversals must yield the same batches.
+    pub fn draw_textured_quads<'b>(
+        &mut self,
+        batches: impl Iterator<Item = (miniquad::TextureId, &'b QuadStreams)> + Clone,
+    ) -> bool {
+        let projection = get_context().projection_matrix();
+        self.quad_gl
+            .draw_textured_quads(self.quad_context, projection, batches)
     }
 }
 
@@ -145,9 +158,13 @@ static mut PAUSE_RESUME_LISTENER: Option<fn(bool)> = None;
 /// or resumes, including Android's native activity lifecycle events.
 pub fn set_pause_resume_listener(listener: fn(bool)) {
     crate::thread_assert::same_thread();
-    unsafe { PAUSE_RESUME_LISTENER = Some(listener); }
+    unsafe {
+        PAUSE_RESUME_LISTENER = Some(listener);
+    }
 }
 
 pub(crate) fn notify_pause_resume(paused: bool) {
-    if let Some(listener) = unsafe { PAUSE_RESUME_LISTENER } { listener(paused); }
+    if let Some(listener) = unsafe { PAUSE_RESUME_LISTENER } {
+        listener(paused);
+    }
 }

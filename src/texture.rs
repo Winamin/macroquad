@@ -420,11 +420,13 @@ pub fn render_target_msaa(width: u32, height: u32) -> RenderTarget {
 }
 
 pub fn render_target_ex(width: u32, height: u32, params: RenderTargetParams) -> RenderTarget {
-    let texture = Texture2D::from_miniquad_texture_owned(
-        get_quad_context().new_render_texture(miniquad::TextureParams {
-            width, height, ..Default::default()
-        }),
-    );
+    let texture = Texture2D::from_miniquad_texture_owned(get_quad_context().new_render_texture(
+        miniquad::TextureParams {
+            width,
+            height,
+            ..Default::default()
+        },
+    ));
     render_target_with_texture(texture, params)
 }
 
@@ -435,16 +437,28 @@ pub fn render_target_with_texture(texture: Texture2D, params: RenderTargetParams
     let (width, height) = get_quad_context().texture_size(id);
     let color_texture = if params.sample_count > 1 {
         Texture2D::from_miniquad_texture_owned(get_quad_context().new_render_texture(
-            miniquad::TextureParams { width, height, sample_count: params.sample_count,
-                format: get_quad_context().texture_params(id).format, ..Default::default() }
+            miniquad::TextureParams {
+                width,
+                height,
+                sample_count: params.sample_count,
+                format: get_quad_context().texture_params(id).format,
+                ..Default::default()
+            },
         ))
-    } else { texture.clone() };
-    let depth_texture = params.depth.then(|| Texture2D::from_miniquad_texture_owned(
-        get_quad_context().new_render_texture(miniquad::TextureParams {
-            width, height, format: miniquad::TextureFormat::Depth,
-            sample_count: params.sample_count, ..Default::default()
-        })
-    ));
+    } else {
+        texture.clone()
+    };
+    let depth_texture = params.depth.then(|| {
+        Texture2D::from_miniquad_texture_owned(get_quad_context().new_render_texture(
+            miniquad::TextureParams {
+                width,
+                height,
+                format: miniquad::TextureFormat::Depth,
+                sample_count: params.sample_count,
+                ..Default::default()
+            },
+        ))
+    });
     let resolve = [id];
     let pass = get_quad_context().new_render_pass_mrt(
         &[color_texture.raw_miniquad_id()],
@@ -452,11 +466,15 @@ pub fn render_target_with_texture(texture: Texture2D, params: RenderTargetParams
         depth_texture.as_ref().map(Texture2D::raw_miniquad_id),
     );
     let resolve_texture = (params.sample_count > 1).then(|| texture.clone());
-    RenderTarget { texture, render_pass: RenderPass {
-        color_texture, depth_texture,
-        resolve_texture,
-        render_pass: Arc::new(pass)
-    }}
+    RenderTarget {
+        texture,
+        render_pass: RenderPass {
+            color_texture,
+            depth_texture,
+            resolve_texture,
+            render_pass: Arc::new(pass),
+        },
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -716,7 +734,9 @@ impl Texture2D {
     /// Transfer ownership of a miniquad texture to macroquad's resource manager.
     /// Do not delete the handle separately after calling this function.
     pub fn from_miniquad_texture_owned(texture: miniquad::TextureId) -> Texture2D {
-        Texture2D { texture: get_context().textures.store_texture(texture) }
+        Texture2D {
+            texture: get_context().textures.store_texture(texture),
+        }
     }
 
     /// Creates a Texture2D from a slice of bytes in an R,G,B,A sequence,
@@ -841,13 +861,21 @@ impl Texture2D {
         ctx.raw_miniquad_id(&self.texture)
     }
 
+    pub fn copy_to_texture_in_frame(&self, dst: &Texture2D) -> bool {
+        let ctx = get_quad_context();
+        ctx.try_copy_render_texture_in_frame(self.raw_miniquad_id(), dst.raw_miniquad_id())
+    }
+
     /// Updates this texture from the screen.
     #[allow(unreachable_patterns)]
     pub fn grab_screen(&self) {
         use miniquad::*;
         let texture = self.raw_miniquad_id();
         let ctx = get_quad_context();
-        #[cfg(all(feature = "vulkan", any(windows, all(target_os = "linux", not(target_env = "ohos")))))]
+        #[cfg(all(
+            feature = "vulkan",
+            any(windows, all(target_os = "linux", not(target_env = "ohos")))
+        ))]
         if ctx.info().backend == miniquad::Backend::Vulkan {
             ctx.texture_grab_screen(texture);
             return;
@@ -896,8 +924,10 @@ impl Texture2D {
         let texture = self.raw_miniquad_id();
         let params = ctx.texture_params(texture);
         let (width, height) = (params.width, params.height);
-        assert!(width <= u16::MAX as u32 && height <= u16::MAX as u32,
-            "Texture dimensions exceed Image dimensions");
+        assert!(
+            width <= u16::MAX as u32 && height <= u16::MAX as u32,
+            "Texture dimensions exceed Image dimensions"
+        );
         let channels = match params.format {
             miniquad::TextureFormat::RGBA8 => 4,
             miniquad::TextureFormat::RGB8 => 3,
