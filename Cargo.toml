@@ -28,8 +28,7 @@ opt-level = 3
 all-features = true
 
 [dependencies]
-miniquad = { path = "../miniquad", features = ["log-impl"] }
-#miniquad = { path = "../miniquad", features = ["log-impl"] }
+miniquad = { git = "https://github.com/Winamin/miniquad", branch = "main", features = ["log-impl"] }
 quad-rand = "0.2.3"
 glam = { version = "0.27", features = ["scalar-math"] }
 image = { version = "0.24", default-features = false, features = ["png", "tga", "jpeg"] }
